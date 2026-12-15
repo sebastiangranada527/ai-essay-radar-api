@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Revista Anfibia</title>
+    <link>https://www.revistaanfibia.com/</link>
+    <description>Revista de crónicas y ensayos</description>
+    <item>
+      <title>La ciudad que se piensa a sí misma</title>
+      <link>https://www.revistaanfibia.com/la-ciudad-que-se-piensa-a-si-misma/</link>
+      <dc:creator>Lucía Benavídez</dc:creator>
+      <pubDate>Sun, 06 Dec 2026 12:00:00 -0300</pubDate>
+      <guid isPermaLink="false">anfibia-882</guid>
+      <description><![CDATA[<p>Un recorrido por los barrios donde la filosofía latinoamericana se discute en la calle y no en el aula.</p>]]></description>
+    </item>
+    <item>
+      <title>Memorias del algoritmo</title>
+      <link>https://www.revistaanfibia.com/memorias-del-algoritmo/</link>
+      <dc:creator>Camilo Restrepo</dc:creator>
+      <pubDate>Thu, 03 Dec 2026 16:45:00 -0300</pubDate>
+      <guid isPermaLink="false">anfibia-879</guid>
+      <description><![CDATA[<p>Qué recuerda una plataforma de lo que olvidamos, y qué cambia cuando la cultura se archiva sola.</p>]]></description>
+    </item>
+    <item>
+      <title>Ensayo visual: el río en la pantalla</title>
+      <link>https://www.revistaanfibia.com/video/el-rio-en-la-pantalla/</link>
+      <dc:creator>Equipo Anfibia</dc:creator>
+      <pubDate>Mon, 30 Nov 2026 10:00:00 -0300</pubDate>
+      <guid isPermaLink="false">anfibia-870</guid>
+      <description>Una pieza audiovisual sobre el río Magdalena.</description>
+    </item>
+  </channel>
+</rss>

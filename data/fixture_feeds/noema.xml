@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Noema</title>
+    <link>https://www.noemamag.com/</link>
+    <description>Exploring the transformations sweeping our world</description>
+    <item>
+      <title>The Machine That Learned to Doubt</title>
+      <link>https://www.noemamag.com/the-machine-that-learned-to-doubt/?utm_source=rss&amp;utm_medium=feed</link>
+      <dc:creator>Elena Marsh</dc:creator>
+      <pubDate>Tue, 08 Dec 2026 14:00:00 GMT</pubDate>
+      <guid isPermaLink="false">noema-4101</guid>
+      <description><![CDATA[<p>What happens to institutions when the systems they rely on begin to express uncertainty about their own answers?</p><p>The post The Machine That Learned to Doubt appeared first on Noema.</p>]]></description>
+    </item>
+    <item>
+      <title>Citizens of the Feed</title>
+      <link>https://www.noemamag.com/citizens-of-the-feed/</link>
+      <dc:creator>Tomás Ibarra</dc:creator>
+      <pubDate>Fri, 04 Dec 2026 09:30:00 GMT</pubDate>
+      <guid isPermaLink="false">noema-4097</guid>
+      <content:encoded><![CDATA[<p>Democratic life is increasingly staged inside recommendation systems that nobody elected and few can inspect.</p>]]></content:encoded>
+    </item>
+    <item>
+      <title>Noema Podcast: Why Models Hallucinate</title>
+      <link>https://www.noemamag.com/podcast/why-models-hallucinate/</link>
+      <dc:creator>Noema Staff</dc:creator>
+      <pubDate>Wed, 02 Dec 2026 08:00:00 GMT</pubDate>
+      <guid isPermaLink="false">noema-4090</guid>
+      <description>Listen to a conversation about the limits of language models.</description>
+    </item>
+  </channel>
+</rss>

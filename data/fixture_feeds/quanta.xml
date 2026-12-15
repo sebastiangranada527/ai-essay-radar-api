@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Quanta Magazine</title>
+  <link href="https://www.quantamagazine.org/" rel="alternate"/>
+  <updated>2026-12-10T10:00:00Z</updated>
+  <id>https://www.quantamagazine.org/feed/</id>
+  <entry>
+    <title>Why Proofs Sometimes Need Imagination</title>
+    <link href="https://www.quantamagazine.org/why-proofs-sometimes-need-imagination/" rel="alternate"/>
+    <id>quanta-7731</id>
+    <published>2026-12-10T10:00:00Z</published>
+    <updated>2026-12-10T10:00:00Z</updated>
+    <author><name>Priya Nair</name></author>
+    <summary type="html">&lt;p&gt;Mathematicians describe the quiet role of intuition in arguments that look purely mechanical.&lt;/p&gt;</summary>
+  </entry>
+  <entry>
+    <title>The Slow Science of Counting Neurons</title>
+    <link href="https://www.quantamagazine.org/the-slow-science-of-counting-neurons/" rel="alternate"/>
+    <id>quanta-7725</id>
+    <published>2026-12-05T08:00:00Z</published>
+    <updated>2026-12-06T08:00:00Z</updated>
+    <author><name>Daniel Okafor</name></author>
+    <summary type="html">&lt;p&gt;A decades-long effort to tally every cell in a small brain says something about what counts as an explanation.&lt;/p&gt;</summary>
+  </entry>
+</feed>

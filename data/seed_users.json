@@ -1,6 +1,4 @@
 [
-  {"email": "curadora@radar.example", "role": "curator"},
-  {"email": "lectora.ana@radar.example", "role": "reader"},
-  {"email": "lector.juan@radar.example", "role": "reader"},
-  {"email": "lectora.sofia@radar.example", "role": "reader"}
+  {"email": "dueno@radar.example", "role": "owner"},
+  {"email": "invitado@radar.example", "role": "guest"}
 ]

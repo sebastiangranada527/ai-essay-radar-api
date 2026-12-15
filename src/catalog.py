@@ -1,0 +1,26 @@
+"""Fuentes iniciales del radar (el catálogo de sources/catalog.ts). Se cargan una sola vez al sembrar."""
+
+INITIAL_SOURCE_CATALOG = [
+    {"name": "Noema", "feed_url": "https://www.noemamag.com/feed/", "language": "en",
+     "topics": ["Tecnología e IA", "Democracia y sociedad"]},
+    {"name": "Aeon Essays", "feed_url": "https://aeon.co/feed.rss", "language": "en",
+     "topics": ["Ciencia y pensamiento crítico", "Conciencia"]},
+    {"name": "Quanta Magazine", "feed_url": "https://www.quantamagazine.org/feed/", "language": "en",
+     "topics": ["Ciencia y pensamiento crítico"]},
+    {"name": "MIT Technology Review", "feed_url": "https://www.technologyreview.com/feed/", "language": "en",
+     "topics": ["Tecnología e IA", "Ciencia y pensamiento crítico"]},
+    {"name": "Rest of World", "feed_url": "https://restofworld.org/feed/latest/", "language": "en",
+     "topics": ["Tecnología e IA", "Democracia y sociedad"]},
+    {"name": "Behavioral Scientist", "feed_url": "https://behavioralscientist.org/feed/", "language": "en",
+     "topics": ["Ciencia y pensamiento crítico", "Conciencia"]},
+    {"name": "Nautilus", "feed_url": "https://nautil.us/feed/", "language": "en",
+     "topics": ["Ciencia y pensamiento crítico", "Conciencia"]},
+    {"name": "Psyche", "feed_url": "https://psyche.co/feed", "language": "en",
+     "topics": ["Conciencia", "Cultura contemporánea"]},
+    {"name": "Revista Anfibia", "feed_url": "https://www.revistaanfibia.com/feed/", "language": "es",
+     "topics": ["Pensamiento latinoamericano", "Cultura contemporánea"]},
+    {"name": "Cerosetenta", "feed_url": "https://cerosetenta.uniandes.edu.co/feed/", "language": "es",
+     "topics": ["Pensamiento latinoamericano", "Democracia y sociedad"]},
+    {"name": "CIPER Chile", "feed_url": "https://www.ciperchile.cl/feed/", "language": "es",
+     "topics": ["Pensamiento latinoamericano", "Democracia y sociedad"]},
+]
