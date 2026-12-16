@@ -13,7 +13,7 @@ from pathlib import Path  # noqa: E402
 from dotenv import load_dotenv  # noqa: E402
 from fastapi import Depends, FastAPI, HTTPException, Request, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse  # noqa: E402
+from fastapi.responses import HTMLResponse, JSONResponse  # noqa: E402
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm  # noqa: E402
 from pymongo.errors import PyMongoError  # noqa: E402
 
@@ -169,10 +169,19 @@ WRITE = {**UNAUTH, **FORBIDDEN}
 
 
 # --- operación y sesión ---------------------------------------------------------------------------------------------
-@app.get("/", summary="Presentación", tags=["operación"])
-def root():
+APP_HTML = Path(__file__).parent / "static" / "app.html"
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def ui():
+    return HTMLResponse(APP_HTML.read_text(encoding="utf-8"))
+
+
+@app.get("/info", summary="Presentación", tags=["operación"])
+def info():
     return {
         "api": "Radar de Ensayos",
+        "interfaz": "/",
         "docs": "/docs",
         "health": "/health",
         "lista_publica": ["/ranking", "/sources"],

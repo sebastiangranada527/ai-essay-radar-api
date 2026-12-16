@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radar de Ensayos</title>
+<style>
+  :root { --bg:#f7f5f0; --card:#fff; --ink:#1f1d1a; --muted:#6b665e; --line:#e4dfd5; --accent:#8a3b12; --ok:#2f6b3a; --err:#a1261b; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161514; --card:#201f1d; --ink:#ece8e1; --muted:#a39d93; --line:#34312d; --accent:#e08a55; --ok:#7cc48a; --err:#ef7d70; } }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--ink); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:1rem 1.5rem; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  h1 { font:600 1.25rem Georgia, serif; margin:0; } h1 small { font:400 .8rem system-ui; color:var(--muted); margin-left:.5rem; }
+  h2 { font:600 1.05rem Georgia, serif; margin:0 0 .75rem; }
+  nav button { background:none; border:0; padding:.4rem .7rem; border-radius:6px; color:var(--muted); font:inherit; cursor:pointer; }
+  nav button.on { background:var(--card); color:var(--ink); box-shadow:0 0 0 1px var(--line); }
+  main { max-width:960px; margin:0 auto; padding:1.5rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:1rem 1.1rem; margin-bottom:.75rem; }
+  .row { display:flex; gap:.5rem; align-items:center; flex-wrap:wrap; }
+  .meta { color:var(--muted); font-size:.85rem; }
+  .score { font:600 1.4rem Georgia, serif; color:var(--accent); min-width:2.5rem; text-align:right; }
+  .pos { color:var(--muted); font-variant-numeric:tabular-nums; min-width:1.6rem; }
+  a { color:var(--accent); }
+  input, select { font:inherit; padding:.4rem .55rem; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--ink); }
+  button.act { font:inherit; font-size:.85rem; padding:.35rem .7rem; border-radius:6px; border:1px solid var(--line); background:var(--bg); color:var(--ink); cursor:pointer; }
+  button.act:hover { border-color:var(--accent); } button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .tag { font-size:.75rem; padding:.1rem .45rem; border-radius:99px; border:1px solid var(--line); color:var(--muted); }
+  #toast { position:fixed; bottom:1rem; left:50%; transform:translateX(-50%); padding:.6rem 1rem; border-radius:8px; background:var(--ink); color:var(--bg); font-size:.9rem; display:none; max-width:90vw; }
+  #toast.err { background:var(--err); color:#fff; } #toast.ok { background:var(--ok); color:#fff; }
+  .hidden { display:none !important; } .grow { flex:1; } .empty { color:var(--muted); padding:1rem 0; }
+  details summary { cursor:pointer; color:var(--muted); font-size:.85rem; margin-top:.4rem; }
+  pre { white-space:pre-wrap; font-size:.8rem; background:var(--bg); padding:.75rem; border-radius:6px; border:1px solid var(--line); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Radar de Ensayos <small>FastAPI + MongoDB</small></h1>
+  <nav id="tabs">
+    <button data-tab="ranking" class="on">Top</button>
+    <button data-tab="sources">Fuentes</button>
+    <button data-tab="reading">Lectura</button>
+    <button data-tab="interests">Temáticas</button>
+  </nav>
+  <div class="row" id="auth">
+    <form id="login" class="row">
+      <input name="username" placeholder="correo" value="dueno@radar.example" autocomplete="username" required>
+      <input name="password" type="password" placeholder="clave" autocomplete="current-password" required>
+      <button class="act primary">Entrar</button>
+    </form>
+    <span id="who" class="meta hidden"></span>
+    <button id="logout" class="act hidden">Salir</button>
+  </div>
+</header>
+
+<main>
+  <section id="ranking">
+    <div class="row" style="justify-content:space-between;margin-bottom:.75rem">
+      <h2 style="margin:0">Top de lectura <span id="rk-meta" class="meta"></span></h2>
+      <div class="row owner hidden">
+        <button class="act" id="run-ingest">Ingerir feeds</button>
+        <button class="act primary" id="run-rank">Recalcular ranking</button>
+      </div>
+    </div>
+    <div id="rk-list"></div>
+  </section>
+
+  <section id="sources" class="hidden">
+    <h2>Fuentes</h2>
+    <form id="src-form" class="card row owner hidden">
+      <input name="name" placeholder="Nombre" required>
+      <input name="feed_url" class="grow" placeholder="https://…/feed" required>
+      <select name="language"><option value="en">en</option><option value="es">es</option></select>
+      <button class="act primary">Agregar</button>
+    </form>
+    <div id="src-list"></div>
+  </section>
+
+  <section id="reading" class="hidden">
+    <h2>Tablero de lectura <span id="rd-totals" class="meta"></span></h2>
+    <div id="rd-list"></div>
+  </section>
+
+  <section id="interests" class="hidden">
+    <h2>Temáticas</h2>
+    <p class="meta">El peso efectivo = peso base + ajuste aprendido de tus valoraciones (entre 50 y 150).</p>
+    <div id="in-list"></div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token = sessionStorage.getItem("token");
+let role = sessionStorage.getItem("role");
+
+function toast(msg, kind = "") {
+  const t = $("#toast"); t.textContent = msg; t.className = kind; t.style.display = "block";
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.style.display = "none"), 3500);
+}
+
+async function api(path, { method = "GET", body, form } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  let payload;
+  if (form) { payload = new URLSearchParams(form); }
+  else if (body !== undefined) { headers["Content-Type"] = "application/json"; payload = JSON.stringify(body); }
+  const r = await fetch(path, { method, headers, body: payload });
+  if (r.status === 204) return null;
+  const data = await r.json().catch(() => null);
+  if (!r.ok) {
+    if (r.status === 401 && token) logout(true);
+    const d = data?.detail;
+    throw new Error(`${r.status} · ${Array.isArray(d) ? d.map((e) => e.msg).join("; ") : d || r.statusText}`);
+  }
+  return data;
+}
+
+async function run(fn, okMsg) {
+  try { const out = await fn(); if (okMsg) toast(okMsg, "ok"); return out; }
+  catch (e) { toast(e.message, "err"); }
+}
+
+// --- sesión -----------------------------------------------------------------------------------
+function roleFromToken(t) {
+  try { return JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role || "guest"; } catch { return "guest"; }
+}
+function paintAuth() {
+  const on = !!token;
+  $("#login").classList.toggle("hidden", on);
+  $("#who").classList.toggle("hidden", !on);
+  $("#logout").classList.toggle("hidden", !on);
+  $("#who").textContent = on ? `Sesión: ${role === "owner" ? "dueño (edita)" : "invitado (solo consulta)"}` : "";
+  document.querySelectorAll(".owner").forEach((el) => el.classList.toggle("hidden", role !== "owner"));
+}
+function logout(expired) {
+  token = role = null; sessionStorage.clear(); paintAuth(); render();
+  if (expired) toast("La sesión expiró. Vuelve a entrar.", "err");
+}
+$("#login").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const data = await run(() => api("/token", { method: "POST", form: new FormData(ev.target) }));
+  if (!data) return;
+  token = data.access_token; role = roleFromToken(token);
+  sessionStorage.setItem("token", token); sessionStorage.setItem("role", role);
+  ev.target.password.value = ""; paintAuth(); toast("Sesión iniciada", "ok"); render();
+});
+$("#logout").addEventListener("click", () => logout(false));
+
+// --- pestañas ---------------------------------------------------------------------------------
+let tab = "ranking";
+$("#tabs").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button"); if (!b) return;
+  tab = b.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main section").forEach((s) => s.classList.toggle("hidden", s.id !== tab));
+  render();
+});
+function needLogin(el) { el.innerHTML = `<p class="empty">Inicia sesión para ver esta sección.</p>`; }
+function render() { ({ ranking: loadRanking, sources: loadSources, reading: loadReading, interests: loadInterests })[tab](); }
+
+// --- ranking ----------------------------------------------------------------------------------
+async function loadRanking() {
+  const el = $("#rk-list");
+  try {
+    const rk = await api("/ranking");
+    $("#rk-meta").textContent = `· ${rk.day_key} · umbral ${rk.threshold} · ${rk.entries.length} ensayos`;
+    el.innerHTML = rk.entries.length ? "" : `<p class="empty">El ranking está vacío.</p>`;
+    rk.entries.forEach((en, i) => el.append(essayCard(en, i + 1)));
+  } catch (e) {
+    $("#rk-meta").textContent = "";
+    el.innerHTML = `<p class="empty">${e.message.startsWith("404") ? "Aún no hay ranking. Entra como dueño y pulsa «Recalcular ranking»." : esc(e.message)}</p>`;
+  }
+}
+function essayCard(en, pos) {
+  const e = en.essay, ev = en.evaluation || {};
+  const div = document.createElement("div");
+  div.className = "card";
+  div.innerHTML = `
+    <div class="row">
+      <span class="pos">${pos}</span>
+      <div class="grow">
+        <a href="${esc(e.canonical_url)}" target="_blank" rel="noopener"><strong>${esc(e.title)}</strong></a>
+        <div class="meta">${esc(e.source_name)}${e.author ? " · " + esc(e.author) : ""} · <span class="tag">${esc(ev.primary_topic || "")}</span></div>
+      </div>
+      <span class="score" title="puntaje">${esc(en.score)}</span>
+    </div>
+    ${e.summary ? `<p class="meta" style="margin:.5rem 0 0">${esc(e.summary)}</p>` : ""}
+    <details><summary>Por qué está aquí</summary>
+      <p class="meta">Mérito ${esc(ev.editorial_merit)} · Relevancia ${esc(ev.personal_relevance)} · Señales ${esc(ev.editorial_signals)} · Confianza ${esc(ev.confidence)}</p>
+      <p>${esc(ev.rationale || "")}</p>
+    </details>
+    <div class="row owner ${role === "owner" ? "" : "hidden"}" style="margin-top:.6rem">
+      <button class="act" data-a="started_reading">Empezar a leer</button>
+      <button class="act" data-a="marked_read">Marcar leído</button>
+      <button class="act" data-a="dismissed">Descartar</button>
+    </div>`;
+  div.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => transition(e.id, b.dataset.a)));
+  return div;
+}
+async function transition(id, action) {
+  const out = await run(() => api(`/essays/${id}/transitions`, { method: "POST", body: { action } }));
+  if (!out) return;
+  toast(`Estado: ${out.status}${out.replacement_title ? ` · entra al Top: «${out.replacement_title}»` : ""}`, "ok");
+  render();
+}
+$("#run-rank").addEventListener("click", async () => {
+  const r = await run(() => api("/ranking/runs", { method: "POST" }));
+  if (r) { toast(`Ranking ${r.status}: ${r.ranked ?? "?"} ensayos en el Top`, "ok"); loadRanking(); }
+});
+$("#run-ingest").addEventListener("click", async () => {
+  const r = await run(() => api("/ingestion/runs", { method: "POST", body: {} }));
+  if (r) toast(`Ingesta ${r.status}`, "ok");
+});
+
+// --- fuentes ----------------------------------------------------------------------------------
+async function loadSources() {
+  const el = $("#src-list");
+  const list = await run(() => api("/sources"));
+  if (!list) return;
+  el.innerHTML = "";
+  list.forEach((s) => {
+    const div = document.createElement("div");
+    div.className = "card row";
+    div.innerHTML = `
+      <div class="grow"><strong>${esc(s.name)}</strong> <span class="tag">${esc(s.status)}</span> <span class="tag">${esc(s.language)}</span>
+        <div class="meta">${esc(s.feed_url)}</div>${s.last_error ? `<div class="meta" style="color:var(--err)">${esc(s.last_error)}</div>` : ""}</div>
+      <div class="row owner ${role === "owner" ? "" : "hidden"}">
+        <button class="act" data-k="${s.status === "active" ? "pause" : "activate"}">${s.status === "active" ? "Pausar" : "Activar"}</button>
+        <button class="act" data-k="delete">Archivar</button>
+      </div>`;
+    div.querySelectorAll("[data-k]").forEach((b) => b.addEventListener("click", async () => {
+      const k = b.dataset.k;
+      if (k === "delete" && !confirm(`¿Archivar «${s.name}»?`)) return;
+      const ok = await run(() => k === "delete" ? api(`/sources/${s.id}`, { method: "DELETE" }) : api(`/sources/${s.id}/${k}`, { method: "POST" }),
+        k === "delete" ? "Fuente archivada (204)" : "Fuente actualizada");
+      if (ok !== undefined) loadSources();
+    }));
+    el.append(div);
+  });
+}
+$("#src-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const f = Object.fromEntries(new FormData(ev.target));
+  const out = await run(() => api("/sources", { method: "POST", body: f }), "Fuente creada (201)");
+  if (out) { ev.target.reset(); loadSources(); }
+});
+
+// --- lectura ----------------------------------------------------------------------------------
+async function loadReading() {
+  const el = $("#rd-list");
+  if (!token) { $("#rd-totals").textContent = ""; return needLogin(el); }
+  const d = await run(() => api("/reading"));
+  if (!d) return;
+  $("#rd-totals").textContent = `· leyendo ${d.totals.reading} · leídos ${d.totals.read} · descartados ${d.totals.dismissed}`;
+  el.innerHTML = "";
+  const group = (title, items, actions) => {
+    const h = document.createElement("h2"); h.textContent = title; h.style.marginTop = "1.2rem"; el.append(h);
+    if (!items.length) { el.insertAdjacentHTML("beforeend", `<p class="empty">Nada por aquí.</p>`); return; }
+    items.forEach((it) => {
+      const div = document.createElement("div");
+      div.className = "card";
+      div.innerHTML = `
+        <div class="row"><div class="grow"><a href="${esc(it.canonical_url)}" target="_blank" rel="noopener"><strong>${esc(it.title)}</strong></a>
+          <div class="meta">${esc(it.source_name)}${it.topic ? " · " + esc(it.topic) : ""}${it.rating ? " · ★ " + esc(it.rating) : ""}</div></div></div>
+        <div class="row owner ${role === "owner" ? "" : "hidden"}" style="margin-top:.5rem">${actions}</div>`;
+      div.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => transition(it.essay_id, b.dataset.a)));
+      div.querySelectorAll("[data-r]").forEach((b) => b.addEventListener("click", async () => {
+        const ok = await run(() => api(`/essays/${it.essay_id}/rating`, { method: "POST", body: { rating: +b.dataset.r } }),
+          `Valorado con ${b.dataset.r} ★ · las temáticas se ajustan`);
+        if (ok !== undefined) loadReading();
+      }));
+      div.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => draft(it.essay_id)));
+      el.append(div);
+    });
+  };
+  group("Leyendo", d.reading, `<button class="act" data-a="marked_read">Marcar leído</button><button class="act" data-a="dismissed">Descartar</button>`);
+  group("Leídos", d.history, [1,2,3,4,5].map((n) => `<button class="act" data-r="${n}">${n} ★</button>`).join("") + `<button class="act" data-d>Borrador para la wiki</button>`);
+  group("Descartados", d.dismissed, `<button class="act" data-a="restored">Restaurar</button>`);
+}
+async function draft(id) {
+  let d = await api(`/essays/${id}/draft`).catch(() => null);
+  if (!d) d = await run(() => api(`/essays/${id}/draft`, { method: "POST" }), "Borrador creado (201)");
+  if (!d) return;
+  if (d.status !== "finalized" && confirm("Hay un borrador generado. ¿Finalizarlo? Ya no se podrá cambiar.")) {
+    const f = await run(() => api(`/essays/${id}/draft/finalize`, { method: "POST" }), "Borrador finalizado");
+    if (f) showMarkdown(f.target_path, f.markdown);
+  } else if (d.rendered_markdown) { showMarkdown(d.target_path, d.rendered_markdown); }
+}
+function showMarkdown(path, md) {
+  const el = $("#rd-list");
+  el.insertAdjacentHTML("afterbegin", `<div class="card"><div class="meta">${esc(path || "")}</div><pre>${esc(md)}</pre></div>`);
+  el.scrollIntoView({ behavior: "smooth" });
+}
+
+// --- temáticas --------------------------------------------------------------------------------
+async function loadInterests() {
+  const el = $("#in-list");
+  if (!token) return needLogin(el);
+  const list = await run(() => api("/interests"));
+  if (!list) return;
+  el.innerHTML = list.map((i) => `
+    <div class="card row">
+      <div class="grow"><strong>${esc(i.name)}</strong> <span class="tag">${esc(i.status)}</span>
+        <div class="meta">${esc(i.description || "")}</div></div>
+      <div class="meta" style="text-align:right">base ${esc(i.base_weight)} ${i.learned_adjustment >= 0 ? "+" : "−"} ${Math.abs(i.learned_adjustment)}<br>
+        <span class="score" style="font-size:1.1rem">${esc(i.effective_weight)}</span></div>
+    </div>`).join("");
+}
+
+paintAuth();
+render();
+</script>
+</body>
+</html>

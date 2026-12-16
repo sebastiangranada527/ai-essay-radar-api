@@ -40,6 +40,8 @@ Roles: `owner` puede todo; `guest` solo consulta (cualquier mutación → 403 «
 | POST / GET | `/essays/{id}/draft` | owner / sesión | 201 (409 si no está leído) / 200 |
 | POST | `/essays/{id}/draft/finalize` | owner | 200 / 409 |
 
+**Interfaz web:** la raíz `/` sirve una interfaz mínima (`src/static/app.html`, HTML + JS sin dependencias) para ver el Top, gestionar fuentes, mover ensayos por la máquina de lectura, valorarlos y generar el borrador de wiki. La presentación JSON está en `/info`.
+
 `/docs` (Swagger) está activo. Si MongoDB no responde o falta `MONGO_URI`: 503 genérico, sin detalles.
 
 ## Capas

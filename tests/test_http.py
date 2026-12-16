@@ -185,3 +185,14 @@ def test_interest_terms_are_deduped_and_capped(client, owner):
     assert r.status_code in (200, 201), r.text
     assert r.json()["search_terms"] == [f"t{i}" for i in range(12)]
     assert client.post("/interests", json={"name": "A"}, headers=owner).status_code == 422
+
+
+def test_root_serves_the_web_interface(client):
+    r = client.get("/")
+    assert r.status_code == 200
+    assert "text/html" in r.headers["content-type"]
+    assert "Radar de Ensayos" in r.text
+
+
+def test_info_lists_the_main_routes(client):
+    assert client.get("/info").json()["docs"] == "/docs"
