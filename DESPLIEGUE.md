@@ -4,16 +4,16 @@ Cada pieza pasa de **por comprobar** a **ejecutado**, **simulado** o **pendiente
 
 | Pieza | Estado | Cómo se comprobó |
 | --- | --- | --- |
-| Código listo para Vercel (`src/main.py` con `app`, `sys.path`, `/health`, `requirements.txt`, `.python-version`, `.vercelignore`) | por comprobar | pruebas en verde; importar `src/main.py` desde la raíz con `python -I` |
-| Flujo completo con repositorios en memoria | por comprobar | `pytest tests/test_http.py` |
-| Repositorio en GitHub sin `.env` ni secretos | por comprobar | comandos de «Verificar que no hay secretos» |
-| Atlas: cluster M0, usuario, Network Access | por comprobar | |
-| Atlas sembrado (`python src/seed.py --demo`) | por comprobar | imprime `Base radar_dev: users=2, sources=11, ...` |
-| Proyecto en Vercel con sus variables | por comprobar | |
-| `GET /health` → 200 en la URL | por comprobar | |
-| Criterio 2 en la URL (token → 201 → 409 → 204) | por comprobar | `python scripts/smoke.py $API` |
+| Código listo para Vercel (`src/main.py` con `app`, `sys.path`, `/health`, `requirements.txt`, `.python-version`, `.vercelignore`) | ejecutado | 148 pruebas en verde; `python -I src/main.py` importa; Vercel construyó sin errores |
+| Flujo completo con repositorios en memoria | ejecutado | `pytest tests/test_http.py` en verde |
+| Repositorio en GitHub sin `.env` ni secretos | ejecutado | github.com/sebastiangranada527/ai-essay-radar-api; `git ls-files -- .env` vacío; `git grep` solo encuentra `.env.example` sin valor |
+| Atlas: cluster M0, usuario, Network Access | ejecutado | 2026-12-16 con `atlas` CLI: proyecto `radar-ensayos`, cluster `radar` (M0, AWS us-east-1), usuario `radar_app`, acceso `0.0.0.0/0` |
+| Atlas sembrado (`python src/seed.py --demo`) | ejecutado | imprimió `Base radar_dev: users=2, sources=11, interests=6, essays_created=8, ranking_evaluated=6` |
+| Proyecto en Vercel con sus variables | ejecutado | proyecto `ai-essay-radar-api`; `MONGO_URI`, `MONGO_DB=radar_dev`, `JWT_SECRET`, `FEED_MODE=fixture` en Production (sensibles) |
+| `GET /health` → 200 en la URL | ejecutado | `scripts/smoke.py`: `GET /health -> 200` |
+| Criterio 2 en la URL (token → 201 → 409 → 204) | ejecutado | `scripts/smoke.py` 2026-12-16: 8/8 OK (`/ranking` 200, sin token 401, `/token` 200, 201, 409 «Ya existe una fuente con esa URL.», 204) |
 
-URL publicada: _por completar_
+URL publicada: https://ai-essay-radar-api.vercel.app (docs interactivas en `/docs`)
 
 ## Paso a paso
 
