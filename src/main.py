@@ -169,6 +169,17 @@ WRITE = {**UNAUTH, **FORBIDDEN}
 
 
 # --- operación y sesión ---------------------------------------------------------------------------------------------
+@app.get("/", summary="Presentación", tags=["operación"])
+def root():
+    return {
+        "api": "Radar de Ensayos",
+        "docs": "/docs",
+        "health": "/health",
+        "lista_publica": ["/ranking", "/sources"],
+        "login": "POST /token",
+    }
+
+
 @app.get("/health", summary="¿Está encendida?", tags=["operación"])
 def health():
     return {"status": "ok"}
