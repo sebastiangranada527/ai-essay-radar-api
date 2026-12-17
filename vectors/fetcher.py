@@ -68,7 +68,8 @@ def chunk(text: str, size: int = CHUNK_WORDS) -> list[str]:
     words = text.split()
     pieces = [words[i:i + size] for i in range(0, len(words), size)]
     if len(pieces) > 1 and len(pieces[-1]) < size // 4:  # un final muy corto se une al anterior
-        pieces[-2] += pieces.pop()
+        tail = pieces.pop()
+        pieces[-1] += tail
     return [" ".join(p) for p in pieces]
 
 

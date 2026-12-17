@@ -75,3 +75,10 @@ def test_internal_addresses_are_never_downloaded():
     import fetcher
     assert fetcher.download_html("http://127.0.0.1/admin") is None
     assert fetcher.download_html("file:///etc/passwd") is None
+
+
+@pytest.mark.parametrize("n_words, expected", [(260, 1), (510, 2), (250, 1), (0, 0)])
+def test_short_tail_joins_the_previous_chunk(n_words, expected):
+    import fetcher
+    pieces = fetcher.chunk(" ".join(["w"] * n_words))
+    assert len(pieces) == expected and sum(len(p.split()) for p in pieces) == n_words
