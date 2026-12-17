@@ -23,7 +23,10 @@ Cada pieza pasa de **por comprobar** a **ejecutado**, **simulado** o **pendiente
 | Embeddings con Voyage AI | simulado | adaptador y pruebas listos; la cuenta sin método de pago queda en 3 RPM / 10K TPM (429 medido), insuficiente para indexar |
 | Índice de Atlas Vector Search | pendiente | hoy el coseno se calcula en Python sobre `essay_vectors` (20 ensayos) |
 
-URL publicada: https://ai-essay-radar-api.vercel.app (docs interactivas en `/docs`)
+> **Dado de baja el 2026-12-16**, después de la presentación: se borraron el proyecto de Vercel y el proyecto `radar-ensayos`
+> de Atlas (clúster `radar`). La tabla registra cómo estaba todo mientras estuvo publicado.
+
+URL publicada (ya no responde): https://ai-essay-radar-api.vercel.app
 Stack local: http://localhost:8000 (API + interfaz) y `localhost:50061` (gRPC), con `docker compose`.
 
 ## Paso a paso

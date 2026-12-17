@@ -5,6 +5,11 @@ Trabajo final del curso Backend con Python. Ingesta feeds RSS/Atom, arma un Top 
 determinista, gestiona el estado de lectura y genera el «raw» en markdown de los ensayos leídos.
 El diseño completo está en [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md); decisiones en [`DECISIONES.md`](DECISIONES.md); publicación en [`DESPLIEGUE.md`](DESPLIEGUE.md).
 
+> **Estado: proyecto finalizado y despliegue dado de baja (2026-12-16).** El trabajo se presentó y aprobó su revisión en vivo.
+> Después se borraron el proyecto de Vercel (https://ai-essay-radar-api.vercel.app ya no responde) y el clúster de
+> MongoDB Atlas. El código, las pruebas y la documentación quedan aquí como registro; para volver a correrlo, sigue
+> «Correr en local» o «Correr con Docker Compose» con tu propia base de MongoDB.
+
 ## Del módulo TypeScript al módulo Python
 
 | TypeScript | Python (`src/`) |
