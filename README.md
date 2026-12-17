@@ -39,8 +39,11 @@ Roles: `owner` puede todo; `guest` solo consulta (cualquier mutación → 403 «
 | GET / POST | `/interests` | sesión / owner | 200 |
 | POST / GET | `/essays/{id}/draft` | owner / sesión | 201 (409 si no está leído) / 200 |
 | POST | `/essays/{id}/draft/finalize` | owner | 200 / 409 |
+| POST | `/vectors/index` | owner | 200 (indexa el Top por gRPC) / 503 sin microservicio |
+| GET | `/essays/{id}/related` | — | 200 / 404 si no está indexado / 503 sin microservicio |
+| GET | `/search?q=` | — | 200 / 503 sin microservicio |
 
-**Microservicio gRPC de vectores:** ver [`vectors/README.md`](vectors/README.md) (relaciona los ensayos del Top; MVP local).
+**Microservicio gRPC de vectores:** ver [`vectors/README.md`](vectors/README.md) (relaciona los ensayos del Top; corre con Docker Compose, ver abajo).
 
 **Interfaz web:** la raíz `/` sirve una interfaz mínima (`src/static/app.html`, HTML + JS sin dependencias) para ver el Top, gestionar fuentes, mover ensayos por la máquina de lectura, valorarlos y generar el borrador de wiki. La presentación JSON está en `/info`.
 
@@ -68,10 +71,50 @@ FEED_MODE=fixture .venv/bin/uvicorn main:app --app-dir src --reload   # abre htt
 Usuarios sembrados: `dueno@radar.example` (owner) e `invitado@radar.example` (guest), con la clave de `SEED_PASSWORD`.
 `FEED_MODE=fixture` lee `data/fixture_feeds/` (sin red); por defecto (`http`) descarga los feeds reales.
 
+## Correr con Docker Compose (API + microservicio gRPC)
+
+Levanta todo el sistema en tu equipo: la API con la interfaz, el microservicio gRPC de vectores y la siembra. Usa MongoDB
+Atlas con la base `radar_docker_dev`, separada de `radar_dev` (la que sirve la demo publicada), y feeds reales.
+
+**Requisitos:** Docker Desktop abierto y un `.env` en la raíz con `MONGO_URI`, `JWT_SECRET` y `SEED_PASSWORD`
+(ver `.env.example`; `MONGO_DB` y `FEED_MODE` los fija el compose).
+
+```bash
+docker compose up -d --build api vectors   # construye, siembra y levanta: API en :8000, gRPC en :50061
+docker compose run --rm demo               # 1.ª vez: ingiere los feeds, rankea, descarga e indexa el Top y consulta
+```
+
+Después abre **http://localhost:8000**:
+
+1. En **Top**, la caja de búsqueda consulta por tema (`GET /search`) y cada ensayo tiene un botón **Relacionados**
+   (`GET /essays/{id}/related`), los dos vía gRPC.
+2. Entrando como `dueno@radar.example`, **Indexar Top** vuelve a descargar e indexar los ensayos (`POST /vectors/index`,
+   ~1 minuto).
+
+| Servicio | Qué hace | Puerto |
+| --- | --- | --- |
+| `seed` | Crea usuarios, fuentes, temáticas e índices; termina y se apaga | — |
+| `api` | La misma FastAPI de Vercel, con `VECTORS_ADDR=vectors:50061` | 8000 |
+| `vectors` | Microservicio gRPC: descarga, fragmenta, vectoriza y busca | 50061 |
+| `demo` | Cliente de línea de comandos (perfil `demo`, solo con `docker compose run`) | — |
+
+Comandos útiles:
+
+```bash
+docker compose ps                                   # qué está corriendo
+docker compose logs -f api vectors                  # registros
+docker compose run --rm demo "memoria y tecnología" # otra búsqueda desde la terminal
+docker compose up -d --build vectors                # tras cambiar vectors/
+docker compose down                                 # apagar (los datos quedan en Atlas)
+```
+
+Si Buscar o Relacionados responden 503, el contenedor `vectors` no está arriba; si Relacionados da 404, el Top cambió:
+pulsa **Indexar Top**. Detalles del microservicio en [`vectors/README.md`](vectors/README.md).
+
 ## Pruebas
 
 ```bash
-.venv/bin/python -m pytest -q      # 146 pruebas, sin base de datos ni red
+.venv/bin/python -m pytest -q      # 163 pruebas, sin base de datos ni red
 .venv/bin/ruff check .
 SEED_PASSWORD=... python scripts/smoke.py http://127.0.0.1:8000   # contra una API en marcha
 ```
