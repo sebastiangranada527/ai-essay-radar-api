@@ -42,9 +42,27 @@ python vectors/demo.py "ciencia y cerebro"       # en otra terminal
 Regenerar los stubs tras cambiar el `.proto`:
 `python -m grpc_tools.protoc -Ivectors --python_out=vectors --grpc_python_out=vectors vectors/radar_vectors.proto`
 
+## Modelo de embeddings
+
+El puerto `Embedder` tiene tres adaptadores; `build_embedder()` elige según el `.env`:
+
+| Proveedor | Clase | Modelo | Dimensiones | Fragmento | Cuándo se usa |
+| --- | --- | --- | --- | --- | --- |
+| Gemini (Google AI Studio) | `GeminiEmbedder` | gemini-embedding-001 | 768 | ~800 palabras | hay `GEMINI_API_KEY` (preferido) |
+| Voyage AI | `VoyageEmbedder` | voyage-4-lite | 1024 | ~250 palabras | `EMBEDDINGS_PROVIDER=voyage` o solo `VOYAGE_API_KEY` |
+| Ninguno (sin red) | `HashingEmbedder` | bolsa de palabras | 4096 | ~250 palabras | sin claves; lo usan las pruebas |
+
+Cada documento guarda el campo `model`; solo se comparan vectores del mismo modelo. Al cambiar de proveedor hay que
+reindexar (botón **Indexar Top** o `POST /vectors/index`).
+
+Límites medidos el 2026-12-16: Gemini gratis admite 100 textos por minuto (indexar el Top: ~108 s); Voyage sin tarjeta,
+3 peticiones y 10.000 tokens por minuto (no alcanza para un ensayo largo). Ambos adaptadores esperan y reintentan ante 429.
+
+**Cómo leer el puntaje con Gemini:** la similitud coseno de textos del mismo dominio se mueve entre ~0,55 y ~0,80; lo que
+importa es el orden y la distancia al resto, no el número aislado. Ejemplo real: «física cuántica» → *The vindication of
+Ernst Mach?* (Aeon, 0,685), aunque el ensayo está en inglés.
+
 ## Siguientes pasos
 
-1. `Embedder` con un modelo multilingüe (multilingual-e5-small) para relacionar por significado, no solo por palabras,
-   y entre idiomas.
-2. Índice de Atlas Vector Search (`$vectorSearch`) en lugar del coseno en Python.
-3. Desplegar en Cloud Run (soporta gRPC) y exponer `GET /essays/{id}/related` y `GET /search` en la API.
+1. Índice de Atlas Vector Search (`$vectorSearch`) en lugar del coseno en Python.
+2. Desplegar en Cloud Run (soporta gRPC) y exponer `GET /essays/{id}/related` y `GET /search` en la API.

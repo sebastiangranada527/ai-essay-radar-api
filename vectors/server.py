@@ -1,8 +1,9 @@
 """Microservicio gRPC de vectores del Radar de Ensayos (MVP).
 
 Puertos y adaptadores, igual que la API:
-- Embedder: convierte texto en un vector. Con VOYAGE_API_KEY usa VoyageEmbedder (voyage-4-lite, multilingüe);
-  sin clave, HashingEmbedder (bolsa de palabras, sin red). Cada documento guarda con qué modelo se creó.
+- Embedder: convierte texto en un vector. GeminiEmbedder (gemini-embedding-001) o VoyageEmbedder (voyage-4-lite),
+  ambos multilingües; sin clave, HashingEmbedder (bolsa de palabras, sin red). Ver build_embedder(). Cada documento
+  guarda con qué modelo se creó.
 - VectorStore: guarda y consulta vectores. MongoVectorStore usa la colección `essay_vectors` de Atlas;
   MemoryVectorStore sirve para pruebas.
 
@@ -142,7 +143,8 @@ class EssayVectorsService(pb_grpc.EssayVectorsServicer):
     def _document(self, e, fetch_content: bool) -> dict:
         body, status = self.fetch(e.url) if fetch_content and e.url else ("", fetcher.SUMMARY_ONLY)
         head = f"{e.title}. {e.summary} {e.topic}".strip()
-        pieces = fetcher.chunk(body) or [e.summary or e.title]
+        size = getattr(self.embedder, "chunk_words", fetcher.CHUNK_WORDS)
+        pieces = fetcher.chunk(body, size) or [e.summary or e.title]
         # cada fragmento lleva el título como contexto; una sola llamada por ensayo (en lotes)
         vectors = self.embedder.embed_documents([f"{head}\n\n{p}" for p in pieces])
         chunks = [{"excerpt": p[:220], "vector": pack(v)} for p, v in zip(pieces, vectors)]
@@ -212,11 +214,17 @@ def build_store():
 
 
 def build_embedder():
-    """Voyage si hay VOYAGE_API_KEY; si no, el embedder de palabras (sin red)."""
-    key = os.environ.get("VOYAGE_API_KEY", "").strip().strip('"')
-    if key:
+    """EMBEDDINGS_PROVIDER=gemini|voyage|hashing. Sin él: gemini si hay GEMINI_API_KEY, luego voyage, luego hashing."""
+    def key(name):
+        return os.environ.get(name, "").strip().strip('"')
+    default = "gemini" if key("GEMINI_API_KEY") else "voyage" if key("VOYAGE_API_KEY") else "hashing"
+    provider = key("EMBEDDINGS_PROVIDER").lower() or default
+    if provider == "gemini" and key("GEMINI_API_KEY"):
+        from gemini import GeminiEmbedder
+        return GeminiEmbedder(key("GEMINI_API_KEY"), key("GEMINI_EMBED_MODEL") or "gemini-embedding-001")
+    if provider == "voyage" and key("VOYAGE_API_KEY"):
         from voyage import VoyageEmbedder
-        return VoyageEmbedder(key, os.environ.get("VOYAGE_MODEL", "voyage-4-lite"))
+        return VoyageEmbedder(key("VOYAGE_API_KEY"), key("VOYAGE_MODEL") or "voyage-4-lite")
     return HashingEmbedder()
 
 

@@ -69,3 +69,8 @@
   ```
 - **Ampliación:** el microservicio descarga el texto de cada ensayo del Top y lo indexa por fragmentos (solo vectores y
   extractos cortos), y todo el sistema corre con `docker compose`. Con feeds reales: 20 ensayos, 18 con texto completo.
+- **Ampliación 2 (embeddings reales):** el puerto `Embedder` ganó dos adaptadores, Gemini (`gemini-embedding-001`, 768
+  dimensiones) y Voyage (`voyage-4-lite`). Elegí Gemini por defecto porque su plan gratuito (100 textos por minuto) indexa
+  el Top en ~2 minutos, mientras que Voyage sin tarjeta (3 peticiones y 10.000 tokens por minuto) no alcanza para un ensayo
+  largo. Comprobado: «física cuántica» encuentra primero un ensayo en inglés sobre mecánica cuántica.
+  `python -m pytest tests/test_vectors.py -k "gemini or voyage or embedder_choice"`

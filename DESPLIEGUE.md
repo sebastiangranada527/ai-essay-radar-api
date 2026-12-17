@@ -19,7 +19,8 @@ Cada pieza pasa de **por comprobar** a **ejecutado**, **simulado** o **pendiente
 | Microservicio gRPC: ingesta real, ranking e indexación | ejecutado | `docker compose run --rm demo`: ingesta completed, 20 en el Top, `IndexEssays` → 20 indexados (18 texto completo, 2 parciales, 0 solo resumen) |
 | Búsqueda y relacionados desde la API local | ejecutado | `GET localhost:8000/search?q=inteligencia artificial` → 1.º «La pedagogía en tiempos de inteligencia artificial» (0.224); `/essays/{id}/related` → 200; `POST /vectors/index` como owner → 200 |
 | Microservicio publicado en Cloud Run | pendiente | Vercel no aloja servidores gRPC; Cloud Run sí. Falta proyecto GCP, imagen y `VECTORS_ADDR` en Vercel |
-| Embeddings con modelo multilingüe | pendiente | el MVP usa `HashingEmbedder`; el modelo (multilingual-e5-small) entra detrás del mismo puerto |
+| Embeddings multilingües con Gemini | ejecutado | 2026-12-16: `gemini-embedding-001` (768), `POST /vectors/index` → 20 indexados en 108 s; «física cuántica» → 1.º *The vindication of Ernst Mach?* (Aeon, en inglés) |
+| Embeddings con Voyage AI | simulado | adaptador y pruebas listos; la cuenta sin método de pago queda en 3 RPM / 10K TPM (429 medido), insuficiente para indexar |
 | Índice de Atlas Vector Search | pendiente | hoy el coseno se calcula en Python sobre `essay_vectors` (20 ensayos) |
 
 URL publicada: https://ai-essay-radar-api.vercel.app (docs interactivas en `/docs`)
@@ -86,6 +87,7 @@ docker compose down                        # apagar; los datos quedan en Atlas
 | `radar_docker_dev` | Docker Compose | `http` (reales) |
 
 Variables: el compose lee `.env` y fija `MONGO_DB=radar_docker_dev` y `FEED_MODE=http`; la API recibe `VECTORS_ADDR`.
+El microservicio toma `GEMINI_API_KEY` (o `VOYAGE_API_KEY`) del mismo `.env`; sin ninguna usa vectores de palabras.
 Ninguna imagen copia el `.env` (`.dockerignore`): los secretos entran solo en tiempo de ejecución.
 
 Para publicarlo (pendiente): construir `vectors/Dockerfile`, desplegarlo en Cloud Run con `MONGO_URI` y `MONGO_DB`, y

@@ -142,3 +142,37 @@ def test_rate_limited_search_is_reported_as_resource_exhausted():
         assert err.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
     finally:
         server.stop(None)
+
+
+def test_gemini_normalizes_marks_tasks_and_waits_on_429():
+    import io
+    import json
+    import urllib.error
+
+    from gemini import GeminiEmbedder
+    sent, waits = [], []
+
+    def post(payload):
+        sent.append(payload["requests"][0]["taskType"])
+        if len(sent) == 1:
+            body = json.dumps({"error": {"details": [{"retryDelay": "15s"}]}}).encode()
+            raise urllib.error.HTTPError("u", 429, "quota", {}, io.BytesIO(body))
+        return {"embeddings": [{"values": [3.0, 4.0]} for _ in payload["requests"]]}
+
+    emb = GeminiEmbedder("k", post=post, sleep=waits.append)
+    assert emb.embed_documents(["a", "b"]) == [{0: 0.6, 1: 0.8}, {0: 0.6, 1: 0.8}]
+    emb.embed_query("q")
+    assert sent == ["RETRIEVAL_DOCUMENT", "RETRIEVAL_DOCUMENT", "RETRIEVAL_QUERY"] and waits == [16.0]
+
+
+def test_embedder_choice_follows_the_environment(monkeypatch):
+    from server import build_embedder
+    for name in ("EMBEDDINGS_PROVIDER", "GEMINI_API_KEY", "VOYAGE_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert build_embedder().name == "hashing-4096"
+    monkeypatch.setenv("VOYAGE_API_KEY", "v")
+    assert build_embedder().name.startswith("voyage:")
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    assert build_embedder().name.startswith("gemini:")
+    monkeypatch.setenv("EMBEDDINGS_PROVIDER", "voyage")
+    assert build_embedder().name.startswith("voyage:")
