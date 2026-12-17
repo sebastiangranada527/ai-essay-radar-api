@@ -82,3 +82,63 @@ def test_short_tail_joins_the_previous_chunk(n_words, expected):
     import fetcher
     pieces = fetcher.chunk(" ".join(["w"] * n_words))
     assert len(pieces) == expected and sum(len(p.split()) for p in pieces) == n_words
+
+
+def test_voyage_batches_documents_and_marks_queries():
+    from voyage import BATCH, VoyageEmbedder
+    calls = []
+
+    def post(payload):
+        calls.append((len(payload["input"]), payload["input_type"]))
+        return {"data": [{"index": i, "embedding": [1.0, 0.0]} for i in range(len(payload["input"]))]}
+
+    emb = VoyageEmbedder("k", post=post)
+    assert len(emb.embed_documents(["t"] * (BATCH + 3))) == BATCH + 3
+    emb.embed_query("hola")
+    assert calls == [(BATCH, "document"), (3, "document"), (1, "query")]
+
+
+def test_voyage_retries_when_rate_limited():
+    import urllib.error
+
+    from voyage import VoyageEmbedder
+    attempts, waits = [], []
+
+    def post(payload):
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise urllib.error.HTTPError("u", 429, "rate", {}, None)
+        return {"data": [{"index": 0, "embedding": [0.6, 0.8]}]}
+
+    emb = VoyageEmbedder("k", post=post, sleep=waits.append)
+    assert emb.embed_query("x") == {0: 0.6, 1: 0.8}
+    assert waits == [5.0, 10.0]
+
+
+def test_vectors_from_another_model_are_not_compared():
+    store = MemoryVectorStore()
+    svc = EssayVectorsService(store, HashingEmbedder())
+    svc.IndexEssays(pb.IndexRequest(essays=ESSAYS), None)
+    store.docs["b"]["model"] = "voyage:voyage-4-lite"
+    ids = [m.essay_id for m in svc.SearchByText(pb.SearchRequest(text="brain neuroscience", k=5), None).matches]
+    assert "b" not in ids
+
+
+def test_rate_limited_search_is_reported_as_resource_exhausted():
+    from embedding_errors import EmbeddingError
+
+    class Limited(HashingEmbedder):
+        def embed_query(self, text):
+            raise EmbeddingError("429")
+
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=1))
+    pb_grpc.add_EssayVectorsServicer_to_server(EssayVectorsService(MemoryVectorStore(), Limited()), server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    server.start()
+    try:
+        stub = pb_grpc.EssayVectorsStub(grpc.insecure_channel(f"127.0.0.1:{port}"))
+        with pytest.raises(grpc.RpcError) as err:
+            stub.SearchByText(pb.SearchRequest(text="x", k=1))
+        assert err.value.code() == grpc.StatusCode.RESOURCE_EXHAUSTED
+    finally:
+        server.stop(None)

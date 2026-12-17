@@ -44,6 +44,8 @@ class VectorsClient:
         except self.grpc.RpcError as err:
             if err.code() == self.grpc.StatusCode.NOT_FOUND:
                 raise LookupError(err.details()) from err
+            if err.code() == self.grpc.StatusCode.RESOURCE_EXHAUSTED:
+                raise VectorsUnavailable(err.details()) from err
             raise VectorsUnavailable(UNAVAILABLE) from err
 
     def index(self, entries: list[dict], fetch_content: bool = True) -> dict:
