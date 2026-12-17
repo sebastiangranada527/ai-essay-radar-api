@@ -1,4 +1,4 @@
-# Despliegue: Vercel + MongoDB Atlas
+# Despliegue: Vercel + MongoDB Atlas, y microservicio gRPC con Docker Compose
 
 Cada pieza pasa de **por comprobar** a **ejecutado**, **simulado** o **pendiente**, con cómo se comprobó.
 
@@ -12,8 +12,18 @@ Cada pieza pasa de **por comprobar** a **ejecutado**, **simulado** o **pendiente
 | Proyecto en Vercel con sus variables | ejecutado | proyecto `ai-essay-radar-api`; `MONGO_URI`, `MONGO_DB=radar_dev`, `JWT_SECRET`, `FEED_MODE=fixture` en Production (sensibles) |
 | `GET /health` → 200 en la URL | ejecutado | `scripts/smoke.py`: `GET /health -> 200` |
 | Criterio 2 en la URL (token → 201 → 409 → 204) | ejecutado | `scripts/smoke.py` 2026-12-16: 8/8 OK (`/ranking` 200, sin token 401, `/token` 200, 201, 409 «Ya existe una fuente con esa URL.», 204) |
+| Interfaz web en la raíz `/` | ejecutado | `GET /` → 200 HTML en la URL publicada; pruebas `test_root_serves_the_web_interface` |
+| Despliegue automático desde GitHub | ejecutado | el repo está conectado al proyecto de Vercel; cada push a `main` redespliega (visto en `vercel ls`) |
+| Rutas de relaciones en Vercel sin microservicio | ejecutado | `GET /search?q=x` → 503 «El microservicio de vectores no está disponible en este despliegue.»; `/health` sigue en 200 |
+| Stack local con Docker Compose (`seed`, `api`, `vectors`) | ejecutado | 2026-12-16: `docker compose up -d --build api vectors`; seed imprimió `Base radar_docker_dev: users=2, sources=11, interests=6` |
+| Microservicio gRPC: ingesta real, ranking e indexación | ejecutado | `docker compose run --rm demo`: ingesta completed, 20 en el Top, `IndexEssays` → 20 indexados (18 texto completo, 2 parciales, 0 solo resumen) |
+| Búsqueda y relacionados desde la API local | ejecutado | `GET localhost:8000/search?q=inteligencia artificial` → 1.º «La pedagogía en tiempos de inteligencia artificial» (0.224); `/essays/{id}/related` → 200; `POST /vectors/index` como owner → 200 |
+| Microservicio publicado en Cloud Run | pendiente | Vercel no aloja servidores gRPC; Cloud Run sí. Falta proyecto GCP, imagen y `VECTORS_ADDR` en Vercel |
+| Embeddings con modelo multilingüe | pendiente | el MVP usa `HashingEmbedder`; el modelo (multilingual-e5-small) entra detrás del mismo puerto |
+| Índice de Atlas Vector Search | pendiente | hoy el coseno se calcula en Python sobre `essay_vectors` (20 ensayos) |
 
 URL publicada: https://ai-essay-radar-api.vercel.app (docs interactivas en `/docs`)
+Stack local: http://localhost:8000 (API + interfaz) y `localhost:50061` (gRPC), con `docker compose`.
 
 ## Paso a paso
 
@@ -56,6 +66,31 @@ curl -i -X DELETE $API/sources/<id> -H "Authorization: Bearer $TOKEN"          #
 SEED_PASSWORD=... python scripts/smoke.py $API
 ```
 
+## Microservicio gRPC con Docker Compose
+
+El microservicio (`vectors/`) no va a Vercel: está en `.vercelignore`, y el servidor gRPC necesita una conexión HTTP/2
+persistente que las funciones de Vercel no ofrecen. Corre en tu equipo junto con una copia de la API:
+
+```bash
+# Requisitos: Docker Desktop abierto y .env con MONGO_URI, JWT_SECRET y SEED_PASSWORD
+docker compose up -d --build api vectors   # seed → api (:8000, VECTORS_ADDR=vectors:50061) y vectors (:50061)
+docker compose run --rm demo               # ingiere, rankea, descarga e indexa el Top, y consulta
+docker compose ps                          # api y vectors en running
+curl -s "localhost:8000/search?q=inteligencia%20artificial&k=2"
+docker compose down                        # apagar; los datos quedan en Atlas
+```
+
+| Base de Atlas | La usa | Feeds |
+| --- | --- | --- |
+| `radar_dev` | Vercel (demo publicada) | `fixture` |
+| `radar_docker_dev` | Docker Compose | `http` (reales) |
+
+Variables: el compose lee `.env` y fija `MONGO_DB=radar_docker_dev` y `FEED_MODE=http`; la API recibe `VECTORS_ADDR`.
+Ninguna imagen copia el `.env` (`.dockerignore`): los secretos entran solo en tiempo de ejecución.
+
+Para publicarlo (pendiente): construir `vectors/Dockerfile`, desplegarlo en Cloud Run con `MONGO_URI` y `MONGO_DB`, y
+definir en Vercel `VECTORS_ADDR=<servicio>.run.app:443` (el cliente usaría un canal seguro en lugar de `insecure_channel`).
+
 ## Verificar que no hay secretos
 
 ```bash
@@ -72,4 +107,7 @@ git grep -n -i -E "mongodb\+srv|JWT_SECRET="          # solo debe aparecer en .e
 | 401 en `/token` | no sembraste esa base, o `SEED_PASSWORD` distinta a la de la siembra |
 | `/ranking` → 404 | normal hasta correr `POST /ranking/runs` (o sembrar con `--demo`) |
 | Ingesta falla por fuente | feeds reales sin red o bloqueados; prueba con `FEED_MODE=fixture` |
+| `localhost:8000` no responde | Docker Desktop cerrado o stack apagado: `docker compose up -d` |
+| `/search` o `/related` → 503 en local | el contenedor `vectors` no está arriba: `docker compose up -d vectors` |
+| `/essays/{id}/related` → 404 | el Top cambió desde la última indexación: `POST /vectors/index` (botón «Indexar Top») |
 | `ModuleNotFoundError` en Vercel | el punto de entrada no es `src/main.py`, o falta algo en `requirements.txt` |
