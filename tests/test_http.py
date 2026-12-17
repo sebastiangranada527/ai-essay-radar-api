@@ -196,3 +196,31 @@ def test_root_serves_the_web_interface(client):
 
 def test_info_lists_the_main_routes(client):
     assert client.get("/info").json()["docs"] == "/docs"
+
+
+def test_vector_routes_answer_503_without_the_microservice(client, monkeypatch):
+    monkeypatch.delenv("VECTORS_ADDR", raising=False)
+    r = client.get("/search", params={"q": "memoria"})
+    assert r.status_code == 503 and "vectores" in r.json()["detail"]
+
+
+def test_related_and_search_go_through_the_vectors_port(client):
+    import main
+
+    class FakeVectors:
+        def related(self, essay_id, k):
+            if essay_id == "nope":
+                raise LookupError("no")
+            return [{"essay_id": "b", "title": "B", "source_name": "S", "score": 0.5, "shared_terms": ["x"],
+                     "excerpt": "...", "content_status": "completo"}]
+
+        def search(self, text, k):
+            return []
+
+    main.app.dependency_overrides[main.get_vectors_client] = FakeVectors
+    try:
+        assert client.get("/essays/a/related").json()[0]["essay_id"] == "b"
+        assert client.get("/essays/nope/related").status_code == 404
+        assert client.get("/search", params={"q": "x"}).json() == []
+    finally:
+        main.app.dependency_overrides.pop(main.get_vectors_client, None)

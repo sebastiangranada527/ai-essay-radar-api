@@ -20,6 +20,7 @@ from pymongo.errors import PyMongoError  # noqa: E402
 import settings  # noqa: E402
 from auth import authenticate_user  # noqa: E402
 from connection import DatabaseUnavailable, get_db  # noqa: E402
+from vectors_client import VectorsClient, VectorsUnavailable  # noqa: E402
 from decisions_repo import DecisionsRepo  # noqa: E402
 from drafts_repo import DraftsRepo  # noqa: E402
 from errors import BusinessRuleError, ForbiddenError, NotFoundError  # noqa: E402
@@ -159,6 +160,15 @@ def database_down(request, exc):
     detail = str(exc) if isinstance(exc, DatabaseUnavailable) else type(exc).__name__
     log.error("503 base no disponible: %s", detail)
     return JSONResponse(status_code=503, content={"detail": "El servicio no está disponible: intenta de nuevo en un momento"})
+
+
+@app.exception_handler(VectorsUnavailable)
+def vectors_down(request, exc):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
+def get_vectors_client() -> VectorsClient:
+    return VectorsClient()
 
 
 NOT_FOUND = {404: {"model": ErrorOut, "description": "No existe"}}
@@ -322,3 +332,30 @@ def get_draft(essay_id: str, user=Depends(current_user), service: ProcessingServ
           summary="Finalizar el raw (markdown)", tags=["procesamiento"])
 def finalize_draft(essay_id: str, user=Depends(require_owner), service: ProcessingService = Depends(get_processing_service)):
     return service.finalize(essay_id)
+
+
+# --- relaciones entre ensayos (microservicio gRPC de vectores) --------------------------------------------------
+VECTORS_DOWN = {503: {"model": ErrorOut, "description": "El microservicio de vectores no está disponible"}}
+
+
+@app.post("/vectors/index", responses={**WRITE, **NOT_FOUND, **VECTORS_DOWN},
+          summary="Indexar el Top en la base vectorial", tags=["relaciones"])
+def index_top(_=Depends(require_owner), ranking: RankingService = Depends(get_ranking_service),
+              vectors: VectorsClient = Depends(get_vectors_client)):
+    return vectors.index(ranking.current_ranking()["entries"])
+
+
+@app.get("/essays/{essay_id}/related", responses={**NOT_FOUND, **VECTORS_DOWN},
+         summary="Ensayos relacionados (público)", tags=["relaciones"])
+def related_essays(essay_id: str, k: int = 3, vectors: VectorsClient = Depends(get_vectors_client)):
+    try:
+        return vectors.related(essay_id, max(1, min(k, 10)))
+    except LookupError as err:
+        raise NotFoundError("Ese ensayo no está indexado: pulsa «Indexar Top».") from err
+
+
+@app.get("/search", responses=VECTORS_DOWN, summary="Buscar en el Top por tema (público)", tags=["relaciones"])
+def search_essays(q: str, k: int = 5, vectors: VectorsClient = Depends(get_vectors_client)):
+    if not q.strip():
+        raise BusinessRuleError("Escribe qué quieres buscar.")
+    return vectors.search(q.strip()[:200], max(1, min(k, 10)))

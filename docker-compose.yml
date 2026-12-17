@@ -17,7 +17,9 @@ services:
   api:
     build: .
     env_file: .env
-    environment: *env
+    environment:
+      <<: *env
+      VECTORS_ADDR: vectors:50061
     ports: ["8000:8000"]
     depends_on:
       seed: { condition: service_completed_successfully }

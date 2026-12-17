@@ -58,9 +58,15 @@
       <h2 style="margin:0">Top de lectura <span id="rk-meta" class="meta"></span></h2>
       <div class="row owner hidden">
         <button class="act" id="run-ingest">Ingerir feeds</button>
+        <button class="act" id="run-index">Indexar Top</button>
         <button class="act primary" id="run-rank">Recalcular ranking</button>
       </div>
     </div>
+    <form id="search" class="card row">
+      <input name="q" class="grow" placeholder="Buscar en el Top por tema: «inteligencia artificial y educación»" required>
+      <button class="act primary">Buscar</button>
+    </form>
+    <div id="search-out"></div>
     <div id="rk-list"></div>
   </section>
 
@@ -190,12 +196,22 @@ function essayCard(en, pos) {
       <p class="meta">Mérito ${esc(ev.editorial_merit)} · Relevancia ${esc(ev.personal_relevance)} · Señales ${esc(ev.editorial_signals)} · Confianza ${esc(ev.confidence)}</p>
       <p>${esc(ev.rationale || "")}</p>
     </details>
-    <div class="row owner ${role === "owner" ? "" : "hidden"}" style="margin-top:.6rem">
+    <div class="row" style="margin-top:.6rem">
+      <button class="act" data-rel>Relacionados</button>
+      <span class="row owner ${role === "owner" ? "" : "hidden"}">
       <button class="act" data-a="started_reading">Empezar a leer</button>
       <button class="act" data-a="marked_read">Marcar leído</button>
       <button class="act" data-a="dismissed">Descartar</button>
-    </div>`;
+      </span>
+    </div>
+    <div class="rel"></div>`;
   div.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => transition(e.id, b.dataset.a)));
+  div.querySelector("[data-rel]").addEventListener("click", async () => {
+    const box = div.querySelector(".rel");
+    if (box.innerHTML) { box.innerHTML = ""; return; }
+    const list = await run(() => api(`/essays/${e.id}/related?k=3`));
+    if (list) box.innerHTML = matchesHtml(list, "Relacionados por contenido (gRPC)");
+  });
   return div;
 }
 async function transition(id, action) {
@@ -211,6 +227,28 @@ $("#run-rank").addEventListener("click", async () => {
 $("#run-ingest").addEventListener("click", async () => {
   const r = await run(() => api("/ingestion/runs", { method: "POST", body: {} }));
   if (r) toast(`Ingesta ${r.status}`, "ok");
+});
+
+function matchesHtml(list, title) {
+  if (!list.length) return `<p class="empty">Sin resultados.</p>`;
+  return `<div style="margin-top:.6rem;border-left:3px solid var(--accent);padding-left:.75rem">
+    <div class="meta">${esc(title)}</div>` + list.map((m) => `
+    <div style="margin:.5rem 0">
+      <strong>${esc(m.title)}</strong> <span class="meta">${esc(m.source_name)} · similitud ${esc(m.score)} · texto ${esc(m.content_status)}</span>
+      ${m.shared_terms.length ? `<div class="meta">comparten: ${m.shared_terms.map((t) => `<span class="tag">${esc(t)}</span>`).join(" ")}</div>` : ""}
+      ${m.excerpt ? `<div class="meta" style="font-style:italic">«${esc(m.excerpt)}…»</div>` : ""}
+    </div>`).join("") + `</div>`;
+}
+$("#search").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const q = new FormData(ev.target).get("q");
+  const list = await run(() => api(`/search?q=${encodeURIComponent(q)}&k=5`));
+  if (list) $("#search-out").innerHTML = `<div class="card">${matchesHtml(list, `Resultados para «${q}» (gRPC)`)}</div>`;
+});
+$("#run-index").addEventListener("click", async () => {
+  toast("Descargando e indexando el Top… puede tardar un minuto");
+  const r = await run(() => api("/vectors/index", { method: "POST" }));
+  if (r) toast(`Indexados ${r.indexed}: ${r.full_text} con texto completo, ${r.partial_text} parciales, ${r.summary_only} solo resumen`, "ok");
 });
 
 // --- fuentes ----------------------------------------------------------------------------------
