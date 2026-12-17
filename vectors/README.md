@@ -3,8 +3,13 @@
 Relaciona los ensayos del Top por su contenido. Contrato: [`radar_vectors.proto`](radar_vectors.proto).
 
 ```
-GET /ranking (API en Vercel) ──▶ demo.py ──gRPC──▶ server.py ──▶ MongoDB Atlas (colección essay_vectors)
+GET /ranking (API) ──▶ demo.py ──gRPC──▶ server.py ──▶ descarga y fragmenta cada ensayo ──▶ MongoDB Atlas (essay_vectors)
 ```
+
+Cada ensayo se descarga desde su página (`fetcher.py`: robots.txt, User-Agent propio, 2 MB y 10 s como máximo, sin
+direcciones internas), se extrae el cuerpo con trafilatura y se parte en fragmentos de ~250 palabras. Se guardan solo los
+vectores y un extracto de 220 caracteres por fragmento; el texto completo nunca se guarda ni se devuelve. Cada ensayo queda
+como `completo`, `parcial` (muro de pago o extracto) o `solo_resumen` (no se pudo leer).
 
 | RPC | Qué hace |
 | --- | --- |
@@ -12,7 +17,21 @@ GET /ranking (API en Vercel) ──▶ demo.py ──gRPC──▶ server.py ─
 | `RelatedEssays` | Los k ensayos más parecidos a uno indexado, con las palabras que comparten |
 | `SearchByText` | Búsqueda por significado a partir de un texto libre |
 
-## Correrlo
+## Correrlo con Docker Compose (stack completo)
+
+Necesita Docker y el `.env` con `MONGO_URI` y `SEED_PASSWORD`. Usa la base `radar_docker_dev` y feeds reales, así que no toca
+la demo publicada.
+
+```bash
+docker compose up -d --build api vectors          # siembra, levanta la API en :8000 y el gRPC en :50061
+docker compose run --rm demo                       # ingiere, rankea, descarga e indexa el Top, y consulta
+docker compose run --rm demo "inteligencia artificial y educación"
+docker compose down                                # apagar
+```
+
+Resultado real (2026-12-16): 20 ensayos indexados, 18 con texto completo y 2 parciales.
+
+## Correrlo sin Docker
 
 ```bash
 pip install -r requirements-dev.txt
@@ -25,7 +44,7 @@ Regenerar los stubs tras cambiar el `.proto`:
 
 ## Siguientes pasos
 
-1. `Embedder` con un modelo multilingüe (multilingual-e5-small) para relacionar por significado, no solo por palabras.
-2. Descargar el texto del ensayo (trafilatura), partirlo en fragmentos y guardar solo vectores y extractos cortos.
-3. Índice de Atlas Vector Search (`$vectorSearch`) en lugar del coseno en Python.
-4. Desplegar en Cloud Run (soporta gRPC) y exponer `GET /essays/{id}/related` y `GET /search` en la API.
+1. `Embedder` con un modelo multilingüe (multilingual-e5-small) para relacionar por significado, no solo por palabras,
+   y entre idiomas.
+2. Índice de Atlas Vector Search (`$vectorSearch`) en lugar del coseno en Python.
+3. Desplegar en Cloud Run (soporta gRPC) y exponer `GET /essays/{id}/related` y `GET /search` en la API.

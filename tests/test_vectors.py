@@ -49,3 +49,29 @@ def test_unknown_essay_is_not_found(stub):
     with pytest.raises(grpc.RpcError) as err:
         stub.RelatedEssays(pb.RelatedRequest(essay_id="zzz", k=3))
     assert err.value.code() == grpc.StatusCode.NOT_FOUND
+
+
+def test_downloaded_text_is_chunked_and_reported():
+    import fetcher
+    long_text = " ".join(["neurons explanation brain"] * 300)  # 900 palabras -> completo, 4 fragmentos
+    svc = EssayVectorsService(MemoryVectorStore(), HashingEmbedder(), fetch=lambda url: (long_text, fetcher.FULL))
+    essay = pb.Essay(essay_id="x", title="Brains", summary="", source_name="Quanta", url="https://example.org/x")
+    reply = svc.IndexEssays(pb.IndexRequest(essays=[essay], fetch_content=True), None)
+    assert (reply.full_text, reply.summary_only) == (1, 0)
+    doc = svc.store.get("x")
+    assert len(doc["chunks"]) == 4 and all(len(c["excerpt"]) <= 220 for c in doc["chunks"])
+    assert "text" not in doc  # nunca se guarda el texto completo
+
+
+def test_fetch_status_falls_back_to_summary_only():
+    import fetcher
+    assert fetcher.fetch_essay_text("https://x", download=lambda u: None) == ("", fetcher.SUMMARY_ONLY)
+    html = "<html><body><article><p>" + "palabra " * 100 + "</p></article></body></html>"
+    text, status = fetcher.fetch_essay_text("https://x", download=lambda u: html)
+    assert status == fetcher.PARTIAL and text
+
+
+def test_internal_addresses_are_never_downloaded():
+    import fetcher
+    assert fetcher.download_html("http://127.0.0.1/admin") is None
+    assert fetcher.download_html("file:///etc/passwd") is None

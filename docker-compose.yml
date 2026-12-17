@@ -1,0 +1,46 @@
+# Stack local completo: API + microservicio gRPC de vectores, sobre MongoDB Atlas.
+# Usa la base radar_docker_dev (aparte de radar_dev, que sirve la demo publicada) y feeds reales.
+#   docker compose up -d api vectors        # levanta los servicios
+#   docker compose run --rm demo            # siembra si hace falta, ingiere, rankea, indexa y consulta
+#   docker compose run --rm demo "memoria y tecnología"
+x-env: &env
+  MONGO_DB: radar_docker_dev
+  FEED_MODE: http
+
+services:
+  seed:
+    build: .
+    env_file: .env
+    environment: *env
+    command: ["python", "src/seed.py"]
+
+  api:
+    build: .
+    env_file: .env
+    environment: *env
+    ports: ["8000:8000"]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      retries: 12
+
+  vectors:
+    build: { context: ., dockerfile: vectors/Dockerfile }
+    env_file: .env
+    environment: *env
+    ports: ["50061:50061"]
+
+  demo:
+    build: { context: ., dockerfile: vectors/Dockerfile }
+    env_file: .env
+    environment:
+      <<: *env
+      RADAR_API: http://api:8000
+      VECTORS_ADDR: vectors:50061
+    entrypoint: ["python", "vectors/demo.py"]
+    depends_on:
+      api: { condition: service_healthy }
+      vectors: { condition: service_started }
+    profiles: ["demo"]

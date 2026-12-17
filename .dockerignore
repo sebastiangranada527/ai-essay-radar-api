@@ -1,0 +1,8 @@
+.venv
+.env
+.env.*
+.git
+.vercel
+.pytest_cache
+.ruff_cache
+**/__pycache__

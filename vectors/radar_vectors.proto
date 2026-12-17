@@ -22,8 +22,17 @@ message Essay {
   string topic = 6;
 }
 
-message IndexRequest { repeated Essay essays = 1; }
-message IndexReply { int32 indexed = 1; int32 total = 2; }
+message IndexRequest {
+  repeated Essay essays = 1;
+  bool fetch_content = 2;  // descargar el texto de cada página
+}
+message IndexReply {
+  int32 indexed = 1;
+  int32 total = 2;
+  int32 full_text = 3;     // ensayos con texto completo descargado
+  int32 partial_text = 4;  // texto corto (muro de pago o extracto)
+  int32 summary_only = 5;  // no se pudo leer la página: solo título y resumen
+}
 
 message RelatedRequest { string essay_id = 1; int32 k = 2; }
 message SearchRequest { string text = 1; int32 k = 2; }
@@ -34,5 +43,7 @@ message Match {
   string source_name = 3;
   float score = 4;          // similitud coseno, 0..1
   repeated string shared_terms = 5;  // por qué se relacionan
+  string excerpt = 6;       // fragmento corto que explica la relación
+  string content_status = 7;  // completo | parcial | solo_resumen
 }
 message EssayMatches { repeated Match matches = 1; }

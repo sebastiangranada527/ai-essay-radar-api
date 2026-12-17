@@ -65,4 +65,7 @@
   python -m pytest tests/test_vectors.py          # servidor gRPC real en un puerto libre
   python vectors/server.py &                      # terminal 1
   python vectors/demo.py "ciencia y cerebro"      # terminal 2: indexa el Top publicado y consulta
+  docker compose up -d --build api vectors && docker compose run --rm demo   # stack completo con descarga de textos
   ```
+- **Ampliación:** el microservicio descarga el texto de cada ensayo del Top y lo indexa por fragmentos (solo vectores y
+  extractos cortos), y todo el sistema corre con `docker compose`. Con feeds reales: 20 ensayos, 18 con texto completo.
