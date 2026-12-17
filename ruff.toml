@@ -1,3 +1,4 @@
+extend-exclude = ["vectors/*_pb2*.py"]
 line-length = 140
 target-version = "py311"
 

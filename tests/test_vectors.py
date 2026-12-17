@@ -1,0 +1,51 @@
+"""Microservicio gRPC de vectores: servidor real en un puerto libre, almacén en memoria."""
+import os
+import sys
+from concurrent import futures
+
+import grpc
+import pytest
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "vectors"))
+import radar_vectors_pb2 as pb  # noqa: E402
+import radar_vectors_pb2_grpc as pb_grpc  # noqa: E402
+from server import EssayVectorsService, HashingEmbedder, MemoryVectorStore  # noqa: E402
+
+ESSAYS = [
+    pb.Essay(essay_id="a", title="Counting neurons in a small brain", summary="Neuroscience and explanation", source_name="Quanta"),
+    pb.Essay(essay_id="b", title="The brain as a prediction machine", summary="Neuroscience of perception", source_name="Aeon"),
+    pb.Essay(essay_id="c", title="Ciudades que se piensan", summary="Urbanismo y vida en la calle", source_name="Anfibia"),
+]
+
+
+@pytest.fixture
+def stub():
+    server = grpc.server(futures.ThreadPoolExecutor(max_workers=2))
+    pb_grpc.add_EssayVectorsServicer_to_server(EssayVectorsService(MemoryVectorStore(), HashingEmbedder()), server)
+    port = server.add_insecure_port("127.0.0.1:0")
+    server.start()
+    yield pb_grpc.EssayVectorsStub(grpc.insecure_channel(f"127.0.0.1:{port}"))
+    server.stop(None)
+
+
+def test_index_is_idempotent(stub):
+    assert stub.IndexEssays(pb.IndexRequest(essays=ESSAYS)).total == 3
+    assert stub.IndexEssays(pb.IndexRequest(essays=ESSAYS[:1])).total == 3
+
+
+def test_related_puts_the_closest_essay_first(stub):
+    stub.IndexEssays(pb.IndexRequest(essays=ESSAYS))
+    matches = stub.RelatedEssays(pb.RelatedRequest(essay_id="a", k=2)).matches
+    assert matches[0].essay_id == "b" and "neuroscience" in matches[0].shared_terms
+    assert all(m.essay_id != "a" for m in matches)
+
+
+def test_search_by_text_finds_by_meaning_words(stub):
+    stub.IndexEssays(pb.IndexRequest(essays=ESSAYS))
+    assert stub.SearchByText(pb.SearchRequest(text="urbanismo en la ciudad", k=1)).matches[0].essay_id == "c"
+
+
+def test_unknown_essay_is_not_found(stub):
+    with pytest.raises(grpc.RpcError) as err:
+        stub.RelatedEssays(pb.RelatedRequest(essay_id="zzz", k=3))
+    assert err.value.code() == grpc.StatusCode.NOT_FOUND

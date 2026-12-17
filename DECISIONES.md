@@ -45,3 +45,24 @@
   # src/main.py
   RankingService(..., InterestsRepo(db["interests"]), MockEvaluationProvider())
   ```
+
+## Decisión: relacionar ensayos con un microservicio gRPC de vectores (MVP)
+
+- **Contexto:** en la presentación preliminar el profesor propuso relacionar los contenidos del Top 20 con una base vectorial
+  servida por un microservicio gRPC. La API en Vercel no puede alojar un servidor gRPC (necesita HTTP/2 persistente) y la entrega era el mismo día.
+- **Opciones que miré:**
+  - **A.** Calcular similitudes dentro de la API FastAPI.
+  - **B.** Un microservicio aparte (`vectors/`) con contrato `radar_vectors.proto` (`IndexEssays`, `RelatedEssays`, `SearchByText`),
+    vectores en la colección `essay_vectors` de Atlas y dos puertos: `Embedder` y `VectorStore`.
+  - **C.** Lo mismo que B pero con un modelo multilingüe (multilingual-e5-small) y Atlas Vector Search desde el primer día.
+- **Decidí:** B. El contrato gRPC separa la búsqueda semántica del resto de la API y deja que crezca por su cuenta (otro lenguaje,
+  otra máquina). El MVP usa `HashingEmbedder` (bolsa de palabras con hashing a 4096 dimensiones, sin descargas) y coseno sobre los
+  vectores guardados en Atlas: con 20 ensayos basta y responde al instante. Descarté A porque mezcla responsabilidades y no ejercita
+  gRPC; C queda como siguiente paso porque el modelo pesa ~470 MB y su despliegue (Cloud Run) no cabía en el tiempo. Cambiar a C es
+  escribir otro `Embedder` y otro `VectorStore` con los mismos métodos.
+- **Cómo lo compruebo:**
+  ```bash
+  python -m pytest tests/test_vectors.py          # servidor gRPC real en un puerto libre
+  python vectors/server.py &                      # terminal 1
+  python vectors/demo.py "ciencia y cerebro"      # terminal 2: indexa el Top publicado y consulta
+  ```

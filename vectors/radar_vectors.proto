@@ -1,0 +1,38 @@
+syntax = "proto3";
+
+package radar.vectors;
+
+// Microservicio de vectores del Radar de Ensayos.
+// Guarda un vector por ensayo del Top y responde por similitud.
+service EssayVectors {
+  // Indexa (o reindexa) los ensayos que recibe. Idempotente por essay_id.
+  rpc IndexEssays (IndexRequest) returns (IndexReply);
+  // Los k ensayos más parecidos a uno ya indexado.
+  rpc RelatedEssays (RelatedRequest) returns (EssayMatches);
+  // Búsqueda por significado a partir de un texto libre.
+  rpc SearchByText (SearchRequest) returns (EssayMatches);
+}
+
+message Essay {
+  string essay_id = 1;
+  string title = 2;
+  string summary = 3;
+  string source_name = 4;
+  string url = 5;
+  string topic = 6;
+}
+
+message IndexRequest { repeated Essay essays = 1; }
+message IndexReply { int32 indexed = 1; int32 total = 2; }
+
+message RelatedRequest { string essay_id = 1; int32 k = 2; }
+message SearchRequest { string text = 1; int32 k = 2; }
+
+message Match {
+  string essay_id = 1;
+  string title = 2;
+  string source_name = 3;
+  float score = 4;          // similitud coseno, 0..1
+  repeated string shared_terms = 5;  // por qué se relacionan
+}
+message EssayMatches { repeated Match matches = 1; }

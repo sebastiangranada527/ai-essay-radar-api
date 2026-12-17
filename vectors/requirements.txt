@@ -1,0 +1,4 @@
+grpcio>=1.60
+protobuf>=5
+pymongo
+python-dotenv
